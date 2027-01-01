@@ -3481,7 +3481,8 @@ tasks:
 
   - id: RCE-20270101-SUBSCRIBERS
     title: Improve the opening and discovery of owned Drive Shorts and measure subscriptions
-    status: review
+    status: active
+    pr: 44
     owner: codex
     branch: feat/shorts-subscriber-growth
     base_branch: main
@@ -3490,6 +3491,7 @@ tasks:
       - AI_WORKSPACE/ACTIVE_TASKS.yaml
       - AI_WORKSPACE/HANDOFF.md
       - README.md
+      - pyproject.toml
       - src/robin_content_engine/cli.py
       - src/robin_content_engine/clip_selector.py
       - src/robin_content_engine/drive_runner.py
@@ -3506,7 +3508,6 @@ tasks:
       - studio/**
       - main.py
       - schema.sql
-      - pyproject.toml
       - .env*
       - client_secret*.json
       - token*.json
@@ -3517,6 +3518,11 @@ tasks:
       - src/robin_content_engine/publishing.py
       - src/robin_content_engine/uploader.py
       - src/robin_content_engine/youtube_auth.py
+    scope_update: >-
+      PR 44 CI run 53125679187 hit Python 3.12-only syntax in PyAV 19.2
+      stubs on the 3.11 test runner. Extend the self-declared scope solely
+      for a Python 3.11 dev extra constraint. Keep the runtime dependency
+      list, strict mypy settings and all workflows unchanged.
     tests:
       - pytest tests/test_clip_selector.py tests/test_drive_runner.py tests/test_shorts_metadata.py tests/test_subscriber_report.py tests/test_targeted_drive_cli.py
       - ruff check .
