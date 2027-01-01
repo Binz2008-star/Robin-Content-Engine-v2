@@ -2603,3 +2603,20 @@ Files: .github/workflows/daily-short.yml and tests/test_targeted_drive_cli.py up
 Tests: Added parameterized target selection tests for both newly requested sources, expanded fixture and negative audience test to all five IDs. CI and Scope Guard need verification on this exact HEAD before merge.
 Next step: Latest-head CI/Scope Guard green then merge PR #43 if current main/PR state unchanged; verify cloud runner output and Neon video_queue before claiming Shorts published.
 Merge authorized: yes, conditional on green CI and scope controls. Deploy authorized: yes with unchanged schedule and safe runner.
+
+## RCE-20270101-SUBSCRIBERS — 2027-01-01
+
+Task ID: RCE-20270101-SUBSCRIBERS
+Agent: codex
+Branch: feat/shorts-subscriber-growth
+Base SHA: 5228a4818ae3e83fd1782bb04f29e85a18d60e7c
+Current HEAD: 087deec0cff4d3e4d71976d1f34ee0ea92ce391c (implementation before this handoff)
+PR: Draft from feat/shorts-subscriber-growth to main. See PR body for final head and check results.
+Status: review
+Files changed: README.md, AI_WORKSPACE/{ACTIVE_TASKS.yaml,HANDOFF.md}, src/robin_content_engine/{cli,clip_selector,drive_runner,shorts_metadata,subscriber_report}.py, tests/test_{clip_selector,drive_runner,shorts_metadata,subscriber_report}.py
+Tests: `ruff check .` → `All checks passed!`. `mypy` → `Success: no issues found in 41 source files`. `pytest tests/test_clip_selector.py tests/test_drive_runner.py tests/test_shorts_metadata.py tests/test_subscriber_report.py tests/test_targeted_drive_cli.py` → `100 passed in 3.08s`. `git diff --check` exited 0. Local host initially lacked socksio and exposed system FFmpeg to an API test expecting it absent. After installing socksio in the local venv, `PATH="$VIRTUAL_ENV/bin" pytest tests/test_ai_logic_ranking.py tests/test_api.py --tb=short` → `39 passed in 2.76s`. Full isolated suite running at handoff.
+CI: Awaiting GitHub CI and Agent Scope Guard on the draft head.
+Known blockers: No authorization to merge or deploy. No channel changes. Motion is a visual proxy only. Channel totals cannot attribute subscribers to individual clips.
+Next action: Review Drive-only opening penalty, clip-relative titles and offline report. Compare fully reported periods after separate approval. Revert this branch's implementation to restore prior selection and metadata.
+Merge authorized: no
+Deploy authorized: no
