@@ -3478,3 +3478,54 @@ tasks:
       - Do not guess archive matches or download third-party YouTube videos.
       - Do not publish unless a unique owned source and quality gate are verified.
       - Stop merge on failing checks or changed main SHA; no force pushes.
+
+  - id: RCE-20270101-SUBSCRIBERS
+    title: Improve the opening and discovery of owned Drive Shorts and measure subscriptions
+    status: active
+    owner: codex
+    branch: feat/shorts-subscriber-growth
+    base_branch: main
+    base_sha: 5228a4818ae3e83fd1782bb04f29e85a18d60e7c
+    allowed_paths:
+      - AI_WORKSPACE/ACTIVE_TASKS.yaml
+      - AI_WORKSPACE/HANDOFF.md
+      - README.md
+      - src/robin_content_engine/cli.py
+      - src/robin_content_engine/clip_selector.py
+      - src/robin_content_engine/drive_runner.py
+      - src/robin_content_engine/shorts_metadata.py
+      - src/robin_content_engine/subscriber_report.py
+      - tests/test_clip_selector.py
+      - tests/test_drive_runner.py
+      - tests/test_shorts_metadata.py
+      - tests/test_subscriber_report.py
+    forbidden_paths:
+      - .github/**
+      - AGENTS.md
+      - CLAUDE.md
+      - studio/**
+      - main.py
+      - schema.sql
+      - pyproject.toml
+      - .env*
+      - client_secret*.json
+      - token*.json
+      - src/robin_content_engine/config.py
+      - src/robin_content_engine/captioner.py
+      - src/robin_content_engine/vertical_reframe.py
+      - src/robin_content_engine/quality_gate.py
+      - src/robin_content_engine/publishing.py
+      - src/robin_content_engine/uploader.py
+      - src/robin_content_engine/youtube_auth.py
+    tests:
+      - pytest tests/test_clip_selector.py tests/test_drive_runner.py tests/test_shorts_metadata.py tests/test_subscriber_report.py tests/test_targeted_drive_cli.py
+      - ruff check .
+      - mypy
+      - pytest
+      - GitHub Actions CI and Agent Scope Guard
+    merge_allowed: false
+    deploy_allowed: false
+    stop_conditions:
+      - Keep production state, upload caps, audience, rights, privacy and schedule unchanged.
+      - Do not publish, use private channel data in the repo or name a game without evidence.
+      - Stop for base drift or active scope conflict. Hand off in a draft PR for review.
