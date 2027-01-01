@@ -3481,7 +3481,7 @@ tasks:
 
   - id: RCE-20270101-SUBSCRIBERS
     title: Improve the opening and discovery of owned Drive Shorts and measure subscriptions
-    status: active
+    status: review
     pr: 44
     owner: codex
     branch: feat/shorts-subscriber-growth

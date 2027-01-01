@@ -2620,3 +2620,20 @@ Known blockers: No authorization to merge or deploy. No channel changes. Motion 
 Next action: Review Drive-only opening penalty, clip-relative titles and offline report. Compare fully reported periods after separate approval. Revert this branch's implementation to restore prior selection and metadata.
 Merge authorized: no
 Deploy authorized: no
+
+## RCE-20270101-SUBSCRIBERS — 2027-01-01
+
+Task ID: RCE-20270101-SUBSCRIBERS
+Agent: codex
+Branch: feat/shorts-subscriber-growth
+Base SHA: 5228a4818ae3e83fd1782bb04f29e85a18d60e7c
+Current HEAD: b8760b656da5c8ddedc04d86cb639eb50a275dbe (before the dev-only constraint)
+PR: #44
+Status: review
+Files changed: pyproject.toml (3.11 dev extra only), AI_WORKSPACE/ACTIVE_TASKS.yaml, AI_WORKSPACE/HANDOFF.md
+Tests: `ruff check .` → `All checks passed!`. `mypy` → `Success: no issues found in 41 source files`. `pytest tests/test_clip_selector.py tests/test_drive_runner.py tests/test_shorts_metadata.py tests/test_subscriber_report.py tests/test_targeted_drive_cli.py` → `100 passed in 5.01s`. Parsed the PyAV 18.1.1 wheel stubs with Python's 3.11 grammar and compared TOML against main. Output was `Dev-only constraint and markers verified` and `51 PyAV stubs parsed for Python 3.11`.
+CI: Run 53125679187 failed on av/audio/frame.pyi:13 (Python 3.12 type alias on 3.11). Scope guard 53125679072 succeeded. See PR for checks on the corrected head.
+Known blockers: Awaiting new CI and review. No production dependencies or workflow changes.
+Next action: Verify the new head, keep strict checks and revisit the dev constraint when the 3.11 runner can parse newer PyAV stubs.
+Merge authorized: no
+Deploy authorized: no
