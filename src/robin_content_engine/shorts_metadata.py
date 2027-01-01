@@ -1,22 +1,8 @@
-"""Deterministic YouTube metadata for cloud-runner Shorts - no AI, no network.
+"""Deterministic metadata for owned Drive Shorts, without a network call.
 
-The owner chose not to use an LLM for titles (2026-10-01). The previous
-no-AI fallback gave every Short the same English title ("Archived gameplay
-— Highlight"), which repeats the channel's duplicate-title problem. This
-module builds varied, truthful Arabic (or English) metadata instead:
-
-- the title rotates over a few templates, chosen by the queue job id, so
-  consecutive Shorts do not share a title;
-- a stable series label and a part number prefix the title and appear in the
-  description, so the channel reads as an ordered series;
-- a game is named ONLY when the caller passes a confirmed game (the drive
-  runner confirms games from PlayStation's own share tags); otherwise the
-  title stays neutral;
-- the description links back to the full source video on the channel, so
-  a Short can send viewers to the long video it was cut from.
-
-Templates are generic on purpose: they never describe what happens in the
-clip (a kill, a win), because nothing here has looked at the frames.
+A motion cue describes *when* to look. Neither a motion score nor a source
+title tells us what happened or proves the name of a game. Only console-
+confirmed titles may supply that name. The job id only rotates the wording.
 """
 
 from __future__ import annotations
@@ -30,33 +16,64 @@ _SERIES_AR = "أرشيف روبنزو"
 _SERIES_EN = "Robinzo Archive"
 _METADATA_LANGUAGES = frozenset({"arabic", "english"})
 
-_AR_GAME_TITLES: tuple[str, ...] = (
-    "{game} | لحظة نار 🔥 #Shorts",
-    "شوف هاللقطة في {game} 😳 #Shorts",
-    "{game}: لقطة ما بتتفوت 🎮 #Shorts",
-    "من أرشيف روبنزو | {game} 🔥 #Shorts",
-    "لقطة {game} من جلسة قديمة 👀 #Shorts",
-    "{game} مع روبنزو 🎯 #Shorts",
+_AR_PROMPTS = (
+    "لو كنت مكاني، شو بتعمل؟",
+    "بتغامر ولا بتلعبها بأمان؟",
+    "تقدر تتوقّع خطوتي الجاية؟",
+    "شو أول شي لفت نظرك؟",
+    "بتغيّر الخطة ولا بتكمّل؟",
+    "أي لحظة بتعيدها؟",
+    "لو رجعنا للبداية، شو بتغيّر؟",
+    "أي خيار ثاني بتجرّب؟",
 )
-_AR_NEUTRAL_TITLES: tuple[str, ...] = (
-    "لقطة نار من أرشيف روبنزو 🔥 #Shorts",
-    "شوف هاللقطة من جلسة قديمة 😳 #Shorts",
-    "لحظة من أرشيف القناة 🎮 #Shorts",
-    "من أرشيف روبنزو | لقطة قوية 👀 #Shorts",
-    "جيمنغ مع روبنزو 🎯 #Shorts",
+_EN_PROMPTS = (
+    "What would you do here?",
+    "Risk it or play it safe?",
+    "Can you predict my next move?",
+    "What caught your eye first?",
+    "Change the plan or keep going?",
+    "Which moment would you replay?",
+    "Back at the start, what would you change?",
+    "What would you do differently?",
 )
-_EN_GAME_TITLES: tuple[str, ...] = (
-    "{game} | Don't miss this 🔥 #Shorts",
-    "{game} moment from the archive 🎮 #Shorts",
-    "Watch this {game} clip 😳 #Shorts",
-    "{game} with Robinzo 🎯 #Shorts",
+_AR_CUES = (
+    "ركّز على الحركة عند {time}",
+    "شو بتعمل مكاني عند {time}؟",
+    "شفت اللي صار عند {time}؟",
+    "وقّف عند {time} وتوقّع خطوتي",
+    "وين كنت بتتحرّك عند {time}؟",
+    "شو لفت نظرك عند {time}؟",
 )
-_EN_NEUTRAL_TITLES: tuple[str, ...] = (
-    "Gameplay moment from the Robinzo archive 🔥 #Shorts",
-    "Watch this clip from an old session 😳 #Shorts",
-    "From the channel archive 🎮 #Shorts",
-    "Gaming with Robinzo 🎯 #Shorts",
+_EN_CUES = (
+    "Watch the movement at {time}",
+    "What's your move at {time}?",
+    "What did you spot at {time}?",
+    "Pause at {time} and guess my next move",
+    "Where would you go at {time}?",
+    "What caught your eye at {time}?",
 )
+
+
+def _clip_title(
+    job_id: int, english: bool, game: str | None, duration: float | None, cue: int | None
+) -> str:
+    label = game or ("Robinzo" if english else "روبنزو")
+    # Only point to a complete two-second pair within this cut. A cue
+    # right at the start needs no timestamp.
+    if cue is not None and duration is not None and 0 < cue <= duration - 2:
+        prompts: tuple[str, ...] = _EN_CUES if english else _AR_CUES
+        timestamp = f"{cue // 60}:{cue % 60:02d}"
+        prompt = prompts[job_id % len(prompts)].format(time=timestamp)
+    else:
+        prompts = _EN_PROMPTS if english else _AR_PROMPTS
+        prompt = prompts[job_id % len(prompts)]
+        if duration is not None and duration > 0 and duration % 1 == 0:
+            label = f"{label} · {int(duration)}s" if english else f"{label} · {int(duration)} ثانية"
+    suffix = " #Shorts"
+    body = f"{prompt} | {label}"
+    if len(body) + len(suffix) > _TITLE_MAX_LENGTH:
+        body = body[: _TITLE_MAX_LENGTH - len(suffix) - 1].rstrip() + "…"
+    return body + suffix
 
 
 def _hashtag(game: str) -> str:
@@ -94,6 +111,8 @@ def drive_short_metadata(
     language: str = "arabic",
     series: str | None = None,
     part: int | None = None,
+    duration_seconds: float | None = None,
+    motion_cue_seconds: int | None = None,
 ) -> tuple[str, str, list[str]]:
     """(title, description, tags) for one cloud-runner Short.
 
@@ -114,50 +133,23 @@ def drive_short_metadata(
         raise ValueError("part must be >= 0")
 
     game = (confirmed_game or "").strip() or None
-    if game:
-        templates = _EN_GAME_TITLES if english else _AR_GAME_TITLES
-    else:
-        templates = _EN_NEUTRAL_TITLES if english else _AR_NEUTRAL_TITLES
-    title = templates[job_id % len(templates)].format(game=game or "")
-    if len(title) > _TITLE_MAX_LENGTH:
-        title = title[: _TITLE_MAX_LENGTH - 1].rstrip() + "…"
+    title = _clip_title(job_id, english, game, duration_seconds, motion_cue_seconds)
     if series_name and part_number is not None:
         marker = f"Part {part_number}" if english else f"الحلقة {part_number}"
         title = _with_episode_marker(title, marker)
 
     source_url = f"https://www.youtube.com/watch?v={source_video_id}"
     hashtags = ["#Shorts", "#gaming"] + ([_hashtag(game)] if game else [])
-    if english:
-        lines = [
-            f"A {game} moment from the Robinzo archive." if game else
-            "A moment from the Robinzo archive.",
-        ]
-        if series_name:
-            series_line = f"📺 {series_name}"
-            if part_number is not None:
-                series_line += f" — Part {part_number}"
-            lines.append(series_line)
-        lines.extend(
-            [
-                f"🎬 Full video: {source_url}",
-                "🔔 Subscribe so you don't miss the next one!",
-            ]
-        )
-    else:
-        lines = [
-            f"لقطة {game} من أرشيف روبنزو." if game else "لقطة من أرشيف روبنزو.",
-        ]
-        if series_name:
-            series_line = f"📺 {series_name}"
-            if part_number is not None:
-                series_line += f" — الحلقة {part_number}"
-            lines.append(series_line)
-        lines.extend(
-            [
-                f"🎬 الفيديو الكامل: {source_url}",
-                "🔔 اشترك بالقناة عشان ما يفوتك الجاي!",
-            ]
-        )
+    lines = [
+        "Guess my next move. Subscribe to Robinzo for more short gameplay clips."
+        if english else "توقّع خطوتي الجاية واشترك في روبنزو للمزيد من لقطات اللعب القصيرة."
+    ]
+    if series_name:
+        series_line = f"📺 {series_name}"
+        if part_number is not None:
+            series_line += f" — Part {part_number}" if english else f" — الحلقة {part_number}"
+        lines.append(series_line)
+    lines.append(f"🎬 Full video: {source_url}" if english else f"🎬 الفيديو الكامل: {source_url}")
     description = "\n".join(lines) + "\n\n" + " ".join(hashtags)
 
     tags = ["Robinzo", "gaming", "shorts", "العاب", "جيمنغ"]

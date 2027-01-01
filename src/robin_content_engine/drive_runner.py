@@ -127,6 +127,7 @@ class DriveShortResult:
     end_seconds: float
     job_id: int
     production: ProductionRunResult
+    motion_cue_seconds: int | None = None
 
 
 def detect_game_any(text: str) -> str | None:
@@ -284,6 +285,7 @@ def produce_next_short(
         selector_config=WindowSelectorConfig(
             min_clip_seconds=settings.highlight_min_seconds,
             max_clip_seconds=settings.highlight_max_seconds,
+            prefer_active_opening=True,
         ),
         candidates_fn=candidates_fn,
         produce_fn=produce_fn,
@@ -476,5 +478,6 @@ def _first_unused_short(
             end_seconds=candidate.end_seconds,
             job_id=job_id,
             production=production,
+            motion_cue_seconds=candidate.motion_cue_seconds,
         )
     return None

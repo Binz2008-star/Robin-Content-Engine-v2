@@ -1,4 +1,5 @@
 import asyncio
+import csv
 import dataclasses
 import json
 import logging
@@ -71,6 +72,7 @@ from .publishing import PublishingError, dry_run, execute_private_upload
 from .quality_gate import PackagingError, package_short, run_quality_gate
 from .scene_detector import SceneBoundary, SceneDetectionError, detect_scenes
 from .shorts_metadata import drive_short_metadata
+from .subscriber_report import subscriber_report
 from .token_store import (
     YOUTUBE_TOKEN_NAME,
     StoredCredentials,
@@ -1590,6 +1592,23 @@ def posting_report_command(
     typer.echo(f"Recommendation: {report.recommendation}")
 
 
+@app.command("subscriber-report")
+def subscriber_report_command(
+    export: Annotated[Path, typer.Argument(exists=True, dir_okay=False, readable=True)],
+    min_views: Annotated[
+        int, typer.Option("--min-views", min=1, help="Minimum views for the video shortlist.")
+    ] = 100,
+) -> None:
+    """Measure subscriber gains per 1,000 views from a local CSV, offline."""
+    try:
+        with export.open(encoding="utf-8-sig", newline="") as stream:
+            report = subscriber_report(stream, min_views=min_views)
+    except (OSError, ValueError, csv.Error) as exc:
+        typer.echo(f"Cannot summarize subscribers: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(report)
+
+
 @app.command("game-report")
 def game_report_command(
     as_json: Annotated[
@@ -1860,6 +1879,8 @@ def _publish_drive_short(
             source_video_id=result.video_id,
             confirmed_game=result.game if result.evidence is GameEvidence.CONFIRMED else None,
             language=getattr(settings, "youtube_metadata_language", "arabic"),
+            duration_seconds=result.end_seconds - result.start_seconds,
+            motion_cue_seconds=result.motion_cue_seconds,
         )
     typer.echo(f"Title: {title}")
     if not execute_upload:

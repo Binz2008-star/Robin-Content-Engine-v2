@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import sys
 from contextlib import contextmanager
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, ClassVar
@@ -535,3 +536,42 @@ def test_equal_usage_prefers_confirmed_game(tmp_path: Path, fake_drive: dict[str
     assert result is not None
     assert result.evidence is GameEvidence.CONFIRMED
     assert fake_drive["downloads"] == ["fortnite"]
+
+
+def test_drive_preserves_cue_and_selection_for_the_unused_cut(
+    tmp_path: Path, fake_drive: dict[str, Any]
+) -> None:
+    fake_drive["files"] = {"Ggg.mp4": 6017.0}
+    fake_drive["used"] = {PS5_FORTNITE.video_id: [UsedSegment(PS5_FORTNITE.video_id, 100, 130)]}
+    seen: list[Any] = []
+
+    def select(*args: Any, **kwargs: Any) -> list[HighlightCandidate]:
+        seen.append(kwargs["selector_config"])
+        return [replace(_cand(100, 130), motion_cue_seconds=3),
+                replace(_cand(400, 430), motion_cue_seconds=9)]
+
+    def produce(job: int, rank: int, *args: Any, **kwargs: Any) -> Any:
+        assert rank == 2
+        assert kwargs["selector_config"] is seen[0]
+        return SimpleNamespace(final_video_path=tmp_path / "final.mp4")
+
+    result = produce_next_short(
+        _settings(tmp_path), object(), "folder", channel_videos=[PS5_FORTNITE],
+        candidates_fn=select, produce_fn=produce, duration_fn=lambda path: 6017.0,
+        free_bytes_fn=lambda path: 10**12, usage_fn=lambda settings: {},
+        repository_factory=FakeRepository,
+    )
+    assert seen[0].prefer_active_opening
+    assert result is not None and result.motion_cue_seconds == 9
+    assert result.start_seconds == 400
+
+
+def test_dry_run_uses_motion_time_without_naming_a_claimed_game(cli_env: dict[str, Any]) -> None:
+    cli_env["result"] = replace(
+        cli_env["result"], evidence=GameEvidence.CLAIMED, motion_cue_seconds=8
+    )
+    result = _invoke()
+    assert result.exit_code == 0, result.output
+    title = next(line for line in result.output.splitlines() if line.startswith("Title: "))
+    assert "0:08" in title and "Fortnite" not in title
+    assert not cli_env["uploads"]

@@ -540,3 +540,50 @@ def test_containment_ratio_symmetric_and_bounded() -> None:
     assert ratio_ab == pytest.approx(1.0)  # all of b (the shorter) is inside a
     assert ratio_ba == pytest.approx(1.0)  # symmetric: same intersection / same shorter duration
     assert 0.0 <= ratio_ab <= 1.0
+
+
+def _visual_timeline(motion: list[float], seconds: float = 1.0) -> list[WindowScore]:
+    return [
+        WindowScore(TimeWindow(i * seconds, (i + 1) * seconds), 0.5, 0.5, value, 0.0, "test")
+        for i, value in enumerate(motion)
+    ]
+
+
+def test_drive_opening_breaks_whole_clip_tie_without_rewarding_a_flash() -> None:
+    scores = _visual_timeline([1.0, 0.0, 0.8, 0.9] + [0.1] * 13)
+    baseline = generate_candidate_windows(scores, WindowSelectorConfig(15, 15))
+    config = WindowSelectorConfig(15, 15, prefer_active_opening=True)
+    drive = generate_candidate_windows(scores, config)
+    assert [item.start_seconds for item in baseline] == [0, 1, 2]
+    assert all(item.score == 0.5 and item.motion_cue_seconds is None for item in baseline)
+    assert [item.start_seconds for item in drive] == [2, 0, 1]
+    assert [item.score for item in drive] == pytest.approx([0.5, 0.4, 0.4])
+    assert [item.motion_cue_seconds for item in drive] == [0, 2, 1]
+
+
+def test_motion_cue_is_cut_relative_and_cannot_see_past_the_cut() -> None:
+    scores = _visual_timeline([0.1] * 9 + [0.8, 0.8] + [0.1] * 3 + [1.0, 1.0])
+    config = WindowSelectorConfig(15, 15, prefer_active_opening=True)
+    first, next_cut = generate_candidate_windows(scores, config)
+    assert (first.start_seconds, first.motion_cue_seconds) == (0, 9)
+    assert (next_cut.start_seconds, next_cut.motion_cue_seconds) == (1, 13)
+
+
+@pytest.mark.parametrize("motion", [[0.9] * 15, [0.1] * 14 + [1.0], [0.0] * 13 + [0.4, 0.4]])
+def test_no_cue_for_constant_motion_isolated_flash_or_weak_pair(motion: list[float]) -> None:
+    config = WindowSelectorConfig(15, 15, prefer_active_opening=True)
+    candidate = generate_candidate_windows(_visual_timeline(motion), config)[0]
+    assert candidate.motion_cue_seconds is None
+
+
+def test_different_grid_and_partial_tail_never_create_a_spurious_timestamp() -> None:
+    config = WindowSelectorConfig(15, 15, prefer_active_opening=True)
+    scores = _visual_timeline([0.1] * 28 + [1.0, 1.0], seconds=0.5)
+    assert generate_candidate_windows(scores, config) == generate_candidate_windows(
+        scores, WindowSelectorConfig(15, 15)
+    )
+    partial = _visual_timeline([0.1] * 13 + [1.0])
+    partial.append(WindowScore(TimeWindow(14, 14.6), 0.5, 0.5, 1.0, 0.0, "test"))
+    assert generate_candidate_windows(partial, config) == []
+    wider = WindowSelectorConfig(14.6, 15, prefer_active_opening=True)
+    assert generate_candidate_windows(partial, wider)[0].motion_cue_seconds is None
