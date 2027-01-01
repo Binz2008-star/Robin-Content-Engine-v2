@@ -2637,3 +2637,20 @@ Known blockers: Awaiting new CI and review. No production dependencies or workfl
 Next action: Verify the new head, keep strict checks and revisit the dev constraint when the 3.11 runner can parse newer PyAV stubs.
 Merge authorized: no
 Deploy authorized: no
+
+## RCE-20270101-SUBSCRIBERS — 2027-01-01
+
+Task ID: RCE-20270101-SUBSCRIBERS
+Agent: codex
+Branch: feat/shorts-subscriber-growth
+Base SHA: 5228a4818ae3e83fd1782bb04f29e85a18d60e7c
+Current HEAD: bafd6a83da252c09d25f8e4a43277ab4d50ad1e4 (last code change before owner authorization)
+PR: #44
+Status: review
+Files changed: AI_WORKSPACE/ACTIVE_TASKS.yaml and AI_WORKSPACE/HANDOFF.md only in this authorization update.
+Tests: `ruff check .` → `All checks passed!`. `mypy` → `Success: no issues found in 41 source files`. `pytest tests/test_clip_selector.py tests/test_drive_runner.py tests/test_shorts_metadata.py tests/test_subscriber_report.py tests/test_targeted_drive_cli.py` → `100 passed in 5.01s`.
+CI: Guard 53126098588 succeeded. Lint and Type check succeeded in run 53126098580. Require fresh CI and scope checks on the authorization commit. See PR 44 for exact final results.
+Known blockers: Merge conditional on successful checks and unchanged base and scope.
+Next action: Verify final head and merge PR 44 into main after checks. Confirm the main tree, then let the existing scheduler apply the changes. Revert the merged change if rollback is required.
+Merge authorized: yes, PR 44 only after successful checks
+Deploy authorized: yes, future automatic runs only. No manual publication, retroactive edits, schedule, cap, privacy or audience changes.

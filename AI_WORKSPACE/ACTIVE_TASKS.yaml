@@ -3529,9 +3529,15 @@ tasks:
       - mypy
       - pytest
       - GitHub Actions CI and Agent Scope Guard
-    merge_allowed: false
-    deploy_allowed: false
+    merge_allowed: true
+    deploy_allowed: true
+    authority: >-
+      On 2027-01-01 the owner explicitly authorized merging PR 44 after
+      successful checks and using the changes on future scheduled Shorts.
+      Limited to this PR, with no manual runs, uploads, changes to prior
+      videos or adjustments to the existing schedule, cap or privacy.
     stop_conditions:
       - Keep production state, upload caps, audience, rights, privacy and schedule unchanged.
       - Do not publish, use private channel data in the repo or name a game without evidence.
-      - Stop for base drift or active scope conflict. Hand off in a draft PR for review.
+      - Stop on base drift, active scope conflict or failed checks on the final head.
+      - After verified merge into main, leave rollout to the next scheduled run.
