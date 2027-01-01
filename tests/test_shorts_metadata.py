@@ -172,3 +172,41 @@ def test_every_template_passes_publishing_validation() -> None:
                     build_publish_metadata(title, description, tags)
                 except PublishingError as exc:  # pragma: no cover - failure detail
                     raise AssertionError(f"{language}/{game}/{job_id}: {exc}") from exc
+
+
+@pytest.mark.parametrize("language", ["arabic", "english"])
+def test_titles_use_relative_motion_cues_and_keep_a_single_clear_invitation(language: str) -> None:
+    titles = set()
+    for job in range(8):
+        title, description, tags = drive_short_metadata(
+            job_id=job, source_video_id="XqJcCA2aefg", confirmed_game=None,
+            duration_seconds=15, motion_cue_seconds=7, language=language,
+        )
+        assert "0:07" in title and "Fortnite" not in title
+        invitation = "Subscribe" if language == "english" else "اشترك"
+        assert description.splitlines()[0].count(invitation) == 1
+        assert "https://www.youtube.com/watch?v=XqJcCA2aefg" in description
+        build_publish_metadata(title, description, tags)
+        titles.add(title)
+    assert len(titles) >= 6
+
+
+@pytest.mark.parametrize("cue", [None, -1, 0, 14, 15, 55])
+def test_missing_or_out_of_bounds_cue_falls_back_to_actual_length(cue: int | None) -> None:
+    titles = {
+        drive_short_metadata(
+            job_id=job, source_video_id="XqJcCA2aefg", confirmed_game=None,
+            duration_seconds=15, motion_cue_seconds=cue,
+        )[0] for job in range(8)
+    }
+    assert len(titles) == 8
+    assert all("15 ثانية" in t and "0:" not in t and "الحلقة" not in t for t in titles)
+
+
+def test_cue_and_episode_marker_survive_long_confirmed_title() -> None:
+    title, _, _ = drive_short_metadata(
+        job_id=0, source_video_id="XqJcCA2aefg", confirmed_game="x" * 150,
+        duration_seconds=28.5, motion_cue_seconds=11, language="english", part=5,
+    )
+    assert len(title) <= 100
+    assert "0:11" in title and title.endswith("| Part 5 #Shorts")

@@ -139,6 +139,37 @@ robin-engine game-report --format short   # which game's Shorts perform best
 stay "Unclassified"), ranks games by median views, and shows how many of each
 the engine produced. Neither report writes to the database or changes any job.
 
+### Measuring subscriber growth from Shorts
+
+Run `robin-engine subscriber-report work/period.csv` with a private UTF-8 CSV
+for one complete period. It runs offline, reads the file once and prints the
+result. Keep exports out of Git. Use comma-separated English headers and
+whole counts. Include `Views`, `Subscribers gained`, `Subscribers lost` and
+one of the following dimensions.
+
+- `Date` (YYYY-MM-DD) for consecutive channel days. The report rejects gaps
+  and missing metrics. It cannot attribute a daily gain to a specific upload.
+- `Content` (11-character video ID) for one row per Short. The report totals
+  the detail rows, skips the export's `Total` row and lists up to five videos
+  with gains and at least 100 views each. Change this exploratory filter
+  with `--min-views`. It never changes the totals.
+
+The primary measure is 1,000 × total gains / total views. Net change is gains
+minus losses. Do not substitute net subscribers for gains or engaged views
+for views. Compare equal, fully reported periods with the same filters and
+timezone. Review losses, sample size and viewing duration alongside gains.
+Individual videos with one or two gains are leads for review, not proof of
+an effect. Keep the upload cadence and audience settings unchanged.
+
+The Drive experiment gives a visually quiet opening up to a 20% penalty
+before overlap suppression. It uses the weaker of the first two seconds of
+motion. The same selector runs during discovery and rendering. Other runners
+retain their existing scoring. When a distinct two-second motion peak exists
+inside the cut, the default Arabic or English title can point to its relative
+time. Otherwise the title uses a question and the whole-second cut length
+when available. Only a console-confirmed game can be named. The description
+starts with a reason to subscribe. No new AI or network dependency is needed.
+
 ## Configuration
 
 | Variable | Default | Purpose |

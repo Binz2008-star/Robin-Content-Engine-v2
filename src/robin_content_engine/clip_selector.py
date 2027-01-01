@@ -17,6 +17,12 @@ class ClipSelectionError(Exception):
 # against genuine sub-second shortfalls like a truncated final bin.
 _DURATION_TOLERANCE_SECONDS = 1e-6
 
+# Drive experiment on the one-second analysis grid. A quiet start can cost
+# at most 20% of the whole-clip score. A flash cannot lift a poor clip.
+_OPENING_WEIGHT = 0.20
+_CUE_MIN_MOTION = 0.66
+_CUE_MIN_CONTRAST = 0.20
+
 
 @dataclass(frozen=True)
 class WindowSelectorConfig:
@@ -36,6 +42,7 @@ class WindowSelectorConfig:
     duration_step_seconds: float = 5.0
     overlap_iou_threshold: float = 0.35
     containment_threshold: float = 0.50
+    prefer_active_opening: bool = False
 
 
 @dataclass(frozen=True)
@@ -47,6 +54,7 @@ class HighlightCandidate:
     motion_score: float
     scene_signal: float
     reason: str
+    motion_cue_seconds: int | None = None  # relative to the cut, never the source
 
     @property
     def duration_seconds(self) -> float:
@@ -136,9 +144,8 @@ def generate_candidate_windows(
     detected scene. Boundary clamping is automatic: the search space only
     ever contains positions fully inside [0, n_bins).
 
-    Each candidate's score is the MEAN per-bin score over its span, not the
-    raw sum - this keeps candidates of different durations comparable (a
-    longer window has a larger sum just from covering more bins).
+    The base score is the mean across the whole clip. Drive can opt into
+    a bounded penalty for a visually quiet opening before overlap suppression.
 
     min_clip_seconds/max_clip_seconds are converted to a bin COUNT once,
     using the first window's width as the nominal bin size - but
@@ -166,8 +173,10 @@ def generate_candidate_windows(
     n = len(window_scores)
     final_cumsum = _prefix_sum([w.final_score for w in window_scores])
     audio_cumsum = _prefix_sum([w.audio_score for w in window_scores])
-    motion_cumsum = _prefix_sum([w.motion_score for w in window_scores])
+    motion = [w.motion_score for w in window_scores]
+    motion_cumsum = _prefix_sum(motion)
     scene_cumsum = _prefix_sum([w.scene_signal for w in window_scores])
+    sustained = _sustained_motion(window_scores, motion) if config.prefer_active_opening else None
 
     min_bins = max(1, round(config.min_clip_seconds / bin_seconds))
     max_bins = min(max(min_bins, round(config.max_clip_seconds / bin_seconds)), n)
@@ -184,6 +193,12 @@ def generate_candidate_windows(
         audio_means = _sliding_means(audio_cumsum, duration_bins)
         motion_means = _sliding_means(motion_cumsum, duration_bins)
         scene_means = _sliding_means(scene_cumsum, duration_bins)
+        peaks = None
+        if sustained is not None and duration_bins >= 2:
+            # Each span of N seconds contains N-1 two-second pairs. Use a
+            # view over the existing timeline, with no additional media reads.
+            pairs = np.lib.stride_tricks.sliding_window_view(sustained, duration_bins - 1)
+            peaks = pairs.argmax(axis=1)
 
         for start in range(score_means.shape[0]):
             end_bin = start + duration_bins
@@ -204,20 +219,48 @@ def generate_candidate_windows(
             audio_mean = float(audio_means[start])
             motion_mean = float(motion_means[start])
             scene_mean = float(scene_means[start])
+            score = float(score_means[start])
+            cue = None
+            if sustained is not None and peaks is not None:
+                score -= _OPENING_WEIGHT * max(0.0, score - float(sustained[start]))
+                offset = int(peaks[start])
+                peak = sustained[start + offset]
+                if peak >= max(_CUE_MIN_MOTION, motion_mean + _CUE_MIN_CONTRAST):
+                    cue = offset
             candidates.append(
                 HighlightCandidate(
                     start_seconds=start_seconds,
                     end_seconds=end_seconds,
-                    score=float(score_means[start]),
+                    score=score,
                     audio_score=audio_mean,
                     motion_score=motion_mean,
                     scene_signal=scene_mean,
                     reason=describe_reason(audio_mean, motion_mean, scene_mean),
+                    motion_cue_seconds=cue,
                 )
             )
 
     candidates.sort(key=lambda c: (-c.score, c.start_seconds))
     return candidates
+
+
+def _sustained_motion(scores: Sequence[WindowScore], motion: list[float]) -> np.ndarray | None:
+    """Weaker second of each adjacent pair on the Drive one-second grid.
+
+    Avoid inventing timestamps on a different grid. A partial last second
+    can still contribute to the whole clip, but cannot support a cue.
+    """
+    if len(scores) < 2:
+        return None
+    origin = scores[0].window.start_seconds
+    for index, item in enumerate(scores):
+        if abs(item.window.start_seconds - (origin + index)) > _DURATION_TOLERANCE_SECONDS:
+            return None
+        if abs(item.window.end_seconds - (origin + index + 1)) > _DURATION_TOLERANCE_SECONDS:
+            if index != len(scores) - 1:
+                return None
+            motion = [*motion[:-1], 0.0]
+    return np.minimum(motion[:-1], motion[1:])
 
 
 def _prefix_sum(values: Sequence[float]) -> np.ndarray:

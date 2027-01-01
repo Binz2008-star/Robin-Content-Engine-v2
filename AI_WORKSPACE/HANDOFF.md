@@ -2603,3 +2603,54 @@ Files: .github/workflows/daily-short.yml and tests/test_targeted_drive_cli.py up
 Tests: Added parameterized target selection tests for both newly requested sources, expanded fixture and negative audience test to all five IDs. CI and Scope Guard need verification on this exact HEAD before merge.
 Next step: Latest-head CI/Scope Guard green then merge PR #43 if current main/PR state unchanged; verify cloud runner output and Neon video_queue before claiming Shorts published.
 Merge authorized: yes, conditional on green CI and scope controls. Deploy authorized: yes with unchanged schedule and safe runner.
+
+## RCE-20270101-SUBSCRIBERS — 2027-01-01
+
+Task ID: RCE-20270101-SUBSCRIBERS
+Agent: codex
+Branch: feat/shorts-subscriber-growth
+Base SHA: 5228a4818ae3e83fd1782bb04f29e85a18d60e7c
+Current HEAD: 087deec0cff4d3e4d71976d1f34ee0ea92ce391c (implementation before this handoff)
+PR: Draft from feat/shorts-subscriber-growth to main. See PR body for final head and check results.
+Status: review
+Files changed: README.md, AI_WORKSPACE/{ACTIVE_TASKS.yaml,HANDOFF.md}, src/robin_content_engine/{cli,clip_selector,drive_runner,shorts_metadata,subscriber_report}.py, tests/test_{clip_selector,drive_runner,shorts_metadata,subscriber_report}.py
+Tests: `ruff check .` → `All checks passed!`. `mypy` → `Success: no issues found in 41 source files`. `pytest tests/test_clip_selector.py tests/test_drive_runner.py tests/test_shorts_metadata.py tests/test_subscriber_report.py tests/test_targeted_drive_cli.py` → `100 passed in 3.08s`. `git diff --check` exited 0. Local host initially lacked socksio and exposed system FFmpeg to an API test expecting it absent. After installing socksio in the local venv, `PATH="$VIRTUAL_ENV/bin" pytest tests/test_ai_logic_ranking.py tests/test_api.py --tb=short` → `39 passed in 2.76s`. Full isolated suite running at handoff.
+CI: Awaiting GitHub CI and Agent Scope Guard on the draft head.
+Known blockers: No authorization to merge or deploy. No channel changes. Motion is a visual proxy only. Channel totals cannot attribute subscribers to individual clips.
+Next action: Review Drive-only opening penalty, clip-relative titles and offline report. Compare fully reported periods after separate approval. Revert this branch's implementation to restore prior selection and metadata.
+Merge authorized: no
+Deploy authorized: no
+
+## RCE-20270101-SUBSCRIBERS — 2027-01-01
+
+Task ID: RCE-20270101-SUBSCRIBERS
+Agent: codex
+Branch: feat/shorts-subscriber-growth
+Base SHA: 5228a4818ae3e83fd1782bb04f29e85a18d60e7c
+Current HEAD: b8760b656da5c8ddedc04d86cb639eb50a275dbe (before the dev-only constraint)
+PR: #44
+Status: review
+Files changed: pyproject.toml (3.11 dev extra only), AI_WORKSPACE/ACTIVE_TASKS.yaml, AI_WORKSPACE/HANDOFF.md
+Tests: `ruff check .` → `All checks passed!`. `mypy` → `Success: no issues found in 41 source files`. `pytest tests/test_clip_selector.py tests/test_drive_runner.py tests/test_shorts_metadata.py tests/test_subscriber_report.py tests/test_targeted_drive_cli.py` → `100 passed in 5.01s`. Parsed the PyAV 18.1.1 wheel stubs with Python's 3.11 grammar and compared TOML against main. Output was `Dev-only constraint and markers verified` and `51 PyAV stubs parsed for Python 3.11`.
+CI: Run 53125679187 failed on av/audio/frame.pyi:13 (Python 3.12 type alias on 3.11). Scope guard 53125679072 succeeded. See PR for checks on the corrected head.
+Known blockers: Awaiting new CI and review. No production dependencies or workflow changes.
+Next action: Verify the new head, keep strict checks and revisit the dev constraint when the 3.11 runner can parse newer PyAV stubs.
+Merge authorized: no
+Deploy authorized: no
+
+## RCE-20270101-SUBSCRIBERS — 2027-01-01
+
+Task ID: RCE-20270101-SUBSCRIBERS
+Agent: codex
+Branch: feat/shorts-subscriber-growth
+Base SHA: 5228a4818ae3e83fd1782bb04f29e85a18d60e7c
+Current HEAD: bafd6a83da252c09d25f8e4a43277ab4d50ad1e4 (last code change before owner authorization)
+PR: #44
+Status: review
+Files changed: AI_WORKSPACE/ACTIVE_TASKS.yaml and AI_WORKSPACE/HANDOFF.md only in this authorization update.
+Tests: `ruff check .` → `All checks passed!`. `mypy` → `Success: no issues found in 41 source files`. `pytest tests/test_clip_selector.py tests/test_drive_runner.py tests/test_shorts_metadata.py tests/test_subscriber_report.py tests/test_targeted_drive_cli.py` → `100 passed in 5.01s`.
+CI: Guard 53126098588 succeeded. Lint and Type check succeeded in run 53126098580. Require fresh CI and scope checks on the authorization commit. See PR 44 for exact final results.
+Known blockers: Merge conditional on successful checks and unchanged base and scope.
+Next action: Verify final head and merge PR 44 into main after checks. Confirm the main tree, then let the existing scheduler apply the changes. Revert the merged change if rollback is required.
+Merge authorized: yes, PR 44 only after successful checks
+Deploy authorized: yes, future automatic runs only. No manual publication, retroactive edits, schedule, cap, privacy or audience changes.
